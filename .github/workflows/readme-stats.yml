@@ -28,6 +28,15 @@ jobs:
     timeout-minutes: 10
 
     steps:
+      - name: Verify PAT secret
+        env:
+          PAT_1: ${{ secrets.RS_PAT_1 }}
+        run: |
+          if [ -z "$PAT_1" ]; then
+            echo "::error::Secret RS_PAT_1 is not set. GITHUB_TOKEN cannot read user-level stats (\"Resource not accessible by integration\")."
+            exit 1
+          fi
+
       - name: Clone github-readme-stats source
         run: git clone --depth 1 --branch master https://github.com/anuraghazra/github-readme-stats.git grs
 
@@ -44,10 +53,8 @@ jobs:
         working-directory: grs
         env:
           PORT: 9000
-          # 优先使用仓库里配置的私有 PAT(见 README 修复说明),
-          # 没配置的话退回使用 Actions 自带的 GITHUB_TOKEN,
-          # 两者对公开数据的渲染效果完全一致。
-          PAT_1: ${{ secrets.RS_PAT_1 || secrets.GITHUB_TOKEN }}
+          # 必须使用 PAT(scope: read:user + public_repo);GITHUB_TOKEN 无权读取用户级数据
+          PAT_1: ${{ secrets.RS_PAT_1 }}
         run: |
           nohup node express.js > "$RUNNER_TEMP/grs-server.log" 2>&1 &
           echo $! > "$RUNNER_TEMP/grs-server.pid"
